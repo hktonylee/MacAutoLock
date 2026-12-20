@@ -20,10 +20,15 @@ import Testing
 }
 
 @MainActor
-@Test func permissionBubbleFitsWarningAndAction() {
+@Test(arguments: [true, false]) func permissionBubbleStaysVisibleWithoutFocus(lost: Bool) {
     _ = NSApplication.shared
-    let warning = AppDelegate().makePermissionWarning(textWidth: 240, title: "Lock permission lost")
-    let size = warning.fittingSize
+    let panel = AppDelegate().makePermissionBubble(lost: lost)
+    defer { panel.orderOut(nil) }
+    panel.orderFrontRegardless()
+    #expect(panel.isVisible)
+    #expect(!panel.hidesOnDeactivate)
+    #expect(panel.level == .statusBar)
+    let size = panel.frame.size
     #expect((260...360).contains(size.width))
     #expect(size.height >= 100)
 }

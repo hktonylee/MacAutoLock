@@ -15,7 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsStack: NSStackView?
     private var permissionTimer: Timer?
     private var permissionState = PermissionState()
-    private let permissionBubble = NSPopover()
+    private var permissionBubble: NSPanel?
     private var permissionWarning: NSBox?
     private var loginCheckbox: NSButton?
     private var monitorStatus: NSTextField?
@@ -34,7 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         displays.start()
         usbAvailable = usb.start()
-        checkPermission()
+        DispatchQueue.main.async { self.checkPermission() }
         permissionTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             self?.checkPermission()
         }
@@ -66,6 +66,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else if eventType == .leftMouseUp || eventType == .leftMouseDown {
             if statusItemClicks.registerClick(at: ProcessInfo.processInfo.systemUptime, interval: NSEvent.doubleClickInterval) {
                 showSettings()
+            } else if !CGPreflightPostEventAccess() {
+                showPermissionBubble()
             }
         } else {
             statusItemClicks = StatusItemClicks()
@@ -171,24 +173,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func checkPermission() {
-        guard let button = statusItem?.button,
-              let change = permissionState.update(granted: CGPreflightPostEventAccess()) else { return }
+        guard let change = permissionState.update(granted: CGPreflightPostEventAccess()) else { return }
         refreshSettings()
         switch change {
         case .granted:
-            permissionBubble.close()
+            permissionBubble?.orderOut(nil)
+            permissionBubble = nil
         case .missing, .lost:
-            let title = change == .lost ? "Lock permission lost" : "Permission required to lock"
-            let controller = NSViewController()
-            controller.view = makePermissionWarning(textWidth: 240, title: title)
-            permissionBubble.behavior = .transient
-            permissionBubble.contentViewController = controller
-            permissionBubble.contentSize = controller.view.fittingSize
-            permissionBubble.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            showPermissionBubble(lost: change == .lost)
         }
     }
 
-    func makePermissionWarning(textWidth: CGFloat, title: String = "Permission required to lock") -> NSBox {
+    private func showPermissionBubble(lost: Bool = false) {
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })
+                ?? NSScreen.main else { return }
+        let panel = permissionBubble ?? makePermissionBubble(lost: lost)
+        permissionBubble = panel
+        let frame = screen.visibleFrame
+        panel.setFrameTopLeftPoint(NSPoint(x: frame.maxX - panel.frame.width - 12, y: frame.maxY - 12))
+        panel.orderFrontRegardless()
+    }
+
+    func makePermissionBubble(lost: Bool) -> NSPanel {
+        let title = lost ? "Lock permission lost" : "Permission required to lock"
+        let warning = makePermissionWarning(textWidth: 240, title: title)
+        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: warning.fittingSize),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.hidesOnDeactivate = false
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        warning.fillColor = .windowBackgroundColor
+        panel.contentView = warning
+        return panel
+    }
+
+    private func makePermissionWarning(textWidth: CGFloat, title: String = "Permission required to lock") -> NSBox {
         let pane: String
         if #available(macOS 27.3, *) {
             pane = "System & App Protection Override"
@@ -283,7 +305,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func requestPermission() {
-        permissionBubble.close()
+        permissionBubble?.orderOut(nil)
         if !CGRequestPostEventAccess(),
            let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
