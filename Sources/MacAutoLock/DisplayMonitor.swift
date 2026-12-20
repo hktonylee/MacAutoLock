@@ -1,7 +1,28 @@
 import Foundation
 import IOKit
 
+struct HDMIDisplay: Equatable {
+    let id: String
+    let name: String
+
+    init?(hints: [String: Any]?) {
+        guard let id = hints?["EDID UUID"] as? String, UUID(uuidString: id) != nil else { return nil }
+        self.id = id
+        self.name = hints?["ProductName"] as? String ?? "HDMI display"
+    }
+}
+
 final class DisplayMonitor {
+    private let readHDMI: () -> HDMIDisplay?
+    private let defaults: UserDefaults
+    private(set) var hdmi: HDMIDisplay?
+    private var remainingHDMISamples = 0
+
+    var ignoredHDMI: [String: String] {
+        get { defaults.dictionary(forKey: "ignoredHDMI") as? [String: String] ?? [:] }
+        set { defaults.set(newValue, forKey: "ignoredHDMI") }
+    }
+
     private let readConnections: () -> Set<String>?
     private let onChange: (LockTrigger) -> Void
     private var connectedDisplays: Set<String>?
@@ -12,8 +33,12 @@ final class DisplayMonitor {
 
     init(
         readConnections: @escaping () -> Set<String>? = DisplayMonitor.readConnectedDisplays,
+        readHDMI: @escaping () -> HDMIDisplay? = DisplayMonitor.readHDMIDisplay,
+        defaults: UserDefaults = .standard,
         onChange: @escaping (LockTrigger) -> Void
     ) {
+        self.readHDMI = readHDMI
+        self.defaults = defaults
         self.readConnections = readConnections
         self.onChange = onChange
     }
@@ -38,18 +63,56 @@ final class DisplayMonitor {
         guard let current = lastSample else { return }
         guard let previous = connectedDisplays else {
             connectedDisplays = current
+            hdmi = current.contains("HDMI") ? readHDMI() : nil
             return
         }
 
         // Require two consecutive samples to ignore brief hot-plug pulses.
-        guard current == previousSample, current != previous else { return }
+        guard current == previousSample else { return }
         connectedDisplays = current
-        if !current.isSubset(of: previous) {
+        var added = current.subtracting(previous)
+        var removed = previous.subtracting(current)
+
+        if current.contains("HDMI") {
+            // Keep the last known identity through teardown, when display hints disappear.
+            hdmi = readHDMI() ?? hdmi
+            if added.contains("HDMI"), hdmi == nil, !ignoredHDMI.isEmpty {
+                // Wait up to two seconds for EDID before reporting an unknown device.
+                remainingHDMISamples = 8
+            }
+        } else if removed.contains("HDMI") {
+            if isIgnored { removed.remove("HDMI") }
+            hdmi = nil
+        }
+
+        if remainingHDMISamples > 0 {
+            remainingHDMISamples -= 1
+            if hdmi != nil || remainingHDMISamples == 0 || removed.contains("HDMI") {
+                remainingHDMISamples = 0
+                added.insert("HDMI")
+            } else {
+                added.remove("HDMI")
+            }
+        }
+        if added.contains("HDMI"), isIgnored { added.remove("HDMI") }
+        if !added.isEmpty {
             onChange(.displayAdded)
         }
-        if !previous.isSubset(of: current) {
+        if !removed.isEmpty {
             onChange(.displayRemoved)
         }
+    }
+
+    private var isIgnored: Bool {
+        guard let hdmi else { return false }
+        return ignoredHDMI[hdmi.id] != nil
+    }
+
+    static func readHDMIDisplay() -> HDMIDisplay? {
+        let port = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleDPTXPort"))
+        guard port != IO_OBJECT_NULL else { return nil }
+        defer { IOObjectRelease(port) }
+        return HDMIDisplay(hints: property("DisplayHints", on: port) as? [String: Any])
     }
 
     static func readConnectedDisplays() -> Set<String>? {

@@ -126,9 +126,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             stack.addArrangedSubview(checkbox)
         }
 
-        if let lastCheckbox = stack.arrangedSubviews.last {
-            stack.setCustomSpacing(14, after: lastCheckbox)
-        }
+        let ignore = NSButton(title: "Ignored HDMI Displays…", target: self, action: #selector(showHDMIList(_:)))
+        stack.addArrangedSubview(ignore)
+
+        stack.setCustomSpacing(14, after: ignore)
         let divider = NSBox()
         divider.boxType = .separator
         stack.addArrangedSubview(divider)
@@ -229,6 +230,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func updateTrigger(_ sender: NSButton) {
         triggers[LockTrigger.allCases[sender.tag]] = sender.state == .on
+    }
+
+    @objc private func showHDMIList(_ sender: NSButton) {
+        let menu = NSMenu()
+        let ignored = displays.ignoredHDMI
+        var devices = ignored
+        if let current = displays.hdmi {
+            devices[current.id] = current.name
+        } else {
+            menu.addItem(withTitle: "No HDMI display identified", action: nil, keyEquivalent: "")
+        }
+        for (id, name) in devices.sorted(by: { $0.key < $1.key }) {
+            let connected = id == displays.hdmi?.id ? " (connected)" : ""
+            let title = "\(name) · \(id.prefix(8))\(connected)"
+            let item = menu.addItem(withTitle: title, action: #selector(toggleHDMI(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = id
+            item.toolTip = id
+            item.state = ignored[id] == nil ? .off : .on
+        }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.maxY), in: sender)
+    }
+
+    @objc private func toggleHDMI(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        if sender.state == .on {
+            displays.ignoredHDMI[id] = nil
+        } else if let current = displays.hdmi, current.id == id {
+            displays.ignoredHDMI[id] = current.name
+        }
     }
 
     @objc private func updateLogin(_ sender: NSButton) {
