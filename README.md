@@ -2,6 +2,8 @@
 
 Auto Lock is a macOS menu bar app for Apple Silicon Mac mini. It locks the signed-in session when a monitor is connected or disconnected over HDMI or USB-C (including Thunderbolt), or when macOS detects a USB device being added or removed.
 
+![Auto Lock Settings with monitor, USB device, and Open at Login options](docs/settings.png)
+
 ## Build and run
 
 With Xcode Command Line Tools installed on macOS 13 or newer, run:
