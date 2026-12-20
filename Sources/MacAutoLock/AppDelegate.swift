@@ -68,7 +68,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func showSettings() {
         let window = settingsWindow ?? makeSettingsWindow()
+        let firstOpen = settingsWindow == nil
         settingsWindow = window
+        refreshSettings()
+        if firstOpen { window.center() }
         let pointer = NSEvent.mouseLocation
         if let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }),
            window.screen != screen {
@@ -78,7 +81,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 y: frame.midY - window.frame.height / 2
             ))
         }
-        refreshSettings()
         if #available(macOS 14, *) {
             NSApp.activate()
         } else {
@@ -99,7 +101,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.title = "Auto Lock Settings"
         window.isReleasedWhenClosed = false
         window.collectionBehavior = .moveToActiveSpace
-        window.center()
 
         let stack = NSStackView()
         stack.orientation = .vertical
@@ -135,10 +136,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         addDivider()
-        let devices = HDMIDevicesView(displays: displays)
-        stack.addArrangedSubview(devices)
-        devices.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
-        addDivider()
+        for devices in [DevicesView(kind: "HDMI", monitor: displays), DevicesView(kind: "USB", monitor: usb)] {
+            stack.addArrangedSubview(devices)
+            devices.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+            addDivider()
+        }
 
         let login = NSButton(checkboxWithTitle: "Open at Login", target: self, action: #selector(updateLogin(_:)))
         loginCheckbox = login

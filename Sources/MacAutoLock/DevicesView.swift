@@ -1,20 +1,41 @@
 import AppKit
 
-final class HDMIDevicesView: NSStackView, NSTableViewDataSource, NSTableViewDelegate {
-    private let displays: DisplayMonitor
+protocol DeviceList: AnyObject {
+    var connectedDevices: [String: String] { get }
+    var ignoredDevices: [String: String] { get set }
+}
+
+extension USBMonitor: DeviceList {}
+
+extension DisplayMonitor: DeviceList {
+    var connectedDevices: [String: String] {
+        guard let hdmi else { return [:] }
+        return [hdmi.id: hdmi.name]
+    }
+
+    var ignoredDevices: [String: String] {
+        get { ignoredHDMI }
+        set { ignoredHDMI = newValue }
+    }
+}
+
+final class DevicesView: NSStackView, NSTableViewDataSource, NSTableViewDelegate {
+    private let monitor: DeviceList
+    private let kind: String
     private var rows: [(key: String, value: String)] = []
     let table = NSTableView()
     let removeButton = NSButton()
     private let empty = NSTextField(labelWithString: "No ignored devices")
 
-    init(displays: DisplayMonitor) {
-        self.displays = displays
+    init(kind: String, monitor: DeviceList) {
+        self.kind = kind
+        self.monitor = monitor
         super.init(frame: .zero)
         orientation = .vertical
         alignment = .leading
         spacing = 6
 
-        let heading = NSTextField(labelWithString: "HDMI Devices")
+        let heading = NSTextField(labelWithString: "\(kind) Devices")
         heading.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
         addArrangedSubview(heading)
         let label = NSTextField(labelWithString: "Ignored devices")
@@ -29,7 +50,7 @@ final class HDMIDevicesView: NSStackView, NSTableViewDataSource, NSTableViewDele
         table.style = .fullWidth
         table.addTableColumn(NSTableColumn(identifier: .init("device")))
         table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
-        table.setAccessibilityLabel(label.stringValue)
+        table.setAccessibilityLabel("Ignored \(kind) devices")
         table.dataSource = self
         table.delegate = self
         scroll.documentView = table
@@ -54,7 +75,7 @@ final class HDMIDevicesView: NSStackView, NSTableViewDataSource, NSTableViewDele
 
         let addButton = NSButton()
         for (button, symbol, title, action) in [
-            (addButton, "plus", "Add HDMI device", #selector(showPicker(_:))),
+            (addButton, "plus", "Add \(kind) device", #selector(showPicker(_:))),
             (removeButton, "minus", "Remove selected device", #selector(removeSelected))
         ] {
             button.bezelStyle = .smallSquare
@@ -74,8 +95,15 @@ final class HDMIDevicesView: NSStackView, NSTableViewDataSource, NSTableViewDele
 
     required init?(coder: NSCoder) { nil }
 
+    private func sortedDevices(_ devices: [String: String]) -> [(key: String, value: String)] {
+        let counts = devices.values.reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
+        return devices.sorted { ($0.value, $0.key) < ($1.value, $1.key) }.map { id, name in
+            (id, counts[name] == 1 ? name : "\(name) · \(id.suffix(6))")
+        }
+    }
+
     private func reload() {
-        rows = displays.ignoredHDMI.sorted { ($0.value, $0.key) < ($1.value, $1.key) }
+        rows = sortedDevices(monitor.ignoredDevices)
         table.deselectAll(nil)
         table.reloadData()
         empty.isHidden = !rows.isEmpty
@@ -102,29 +130,33 @@ final class HDMIDevicesView: NSStackView, NSTableViewDataSource, NSTableViewDele
 
     func pickerMenu() -> NSMenu {
         let menu = NSMenu()
-        guard let device = displays.hdmi else {
-            menu.addItem(withTitle: "No HDMI display identified", action: nil, keyEquivalent: "")
-            return menu
+        let devices = monitor.connectedDevices
+        let ignored = monitor.ignoredDevices
+        if devices.isEmpty {
+            menu.addItem(withTitle: "No \(kind) device identified", action: nil, keyEquivalent: "")
         }
-        if displays.ignoredHDMI[device.id] != nil {
-            menu.addItem(withTitle: "\(device.name) (already ignored)", action: nil, keyEquivalent: "")
-        } else {
-            let item = menu.addItem(withTitle: device.name, action: #selector(addDevice(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = device.id
+        for (id, title) in sortedDevices(devices) {
+            if ignored[id] != nil {
+                menu.addItem(withTitle: "\(title) (already ignored)", action: nil, keyEquivalent: "")
+            } else {
+                let item = menu.addItem(withTitle: title, action: #selector(addDevice(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = id
+                item.toolTip = id
+            }
         }
         return menu
     }
 
     @objc func addDevice(_ sender: NSMenuItem) {
-        guard let device = displays.hdmi, device.id == sender.representedObject as? String else { return }
-        displays.ignoredHDMI[device.id] = device.name
+        guard let id = sender.representedObject as? String, let name = monitor.connectedDevices[id] else { return }
+        monitor.ignoredDevices[id] = name
         reload()
     }
 
     @objc func removeSelected() {
         guard rows.indices.contains(table.selectedRow) else { return }
-        displays.ignoredHDMI[rows[table.selectedRow].key] = nil
+        monitor.ignoredDevices[rows[table.selectedRow].key] = nil
         reload()
     }
 }

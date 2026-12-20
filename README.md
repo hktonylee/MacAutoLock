@@ -19,6 +19,8 @@ Monitor added, Monitor removed, USB device inserted, and USB device removed can 
 
 Under **HDMI Devices**, click **+** and choose the connected display to skip both monitor triggers for it. The **Ignored devices** list persists across restarts. Select a row and click **−** to remove it, even while disconnected. Displays reporting the same EDID UUID share one setting. When the list has entries, Auto Lock waits up to two seconds for identification before applying normal triggers to an unknown display. USB-C and USB events remain independent.
 
+Under **USB Devices**, click **+** to ignore a connected device for both insertion and removal. Select it and click **−** to restore locking, even while disconnected. The list persists across restarts. Auto Lock matches vendor and product IDs plus the serial number when available. Without a serial number, the setting applies to that model on that USB port. Hubs and their attached devices have separate entries.
+
 Monitor triggers use the physical video connection state. Resolution, refresh rate, arrangement, and virtual display changes do not trigger a lock. Brief hot-plug pulses between stable connections are ignored. A monitor with a built-in USB hub can also generate independent USB device events.
 
 Run the tests with Swift 6 or newer using `swift test --disable-xctest`.
