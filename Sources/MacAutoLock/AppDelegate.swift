@@ -13,6 +13,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItemClicks = StatusItemClicks()
     private var settingsWindow: NSWindow?
     private var settingsStack: NSStackView?
+    private var permissionTimer: Timer?
+    private var permissionState = PermissionState()
+    private let permissionBubble = NSPopover()
     private var permissionWarning: NSBox?
     private var loginCheckbox: NSButton?
     private var monitorStatus: NSTextField?
@@ -31,9 +34,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         displays.start()
         usbAvailable = usb.start()
+        checkPermission()
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            self?.checkPermission()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        permissionTimer?.invalidate()
         if let monitoringActivity {
             ProcessInfo.processInfo.endActivity(monitoringActivity)
         }
@@ -162,7 +170,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return window
     }
 
-    private func makePermissionWarning(textWidth: CGFloat) -> NSBox {
+    private func checkPermission() {
+        guard let button = statusItem?.button,
+              let change = permissionState.update(granted: CGPreflightPostEventAccess()) else { return }
+        refreshSettings()
+        switch change {
+        case .granted:
+            permissionBubble.close()
+        case .missing, .lost:
+            let title = change == .lost ? "Lock permission lost" : "Permission required to lock"
+            let controller = NSViewController()
+            controller.view = makePermissionWarning(textWidth: 240, title: title)
+            permissionBubble.behavior = .transient
+            permissionBubble.contentViewController = controller
+            permissionBubble.contentSize = controller.view.fittingSize
+            permissionBubble.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        }
+    }
+
+    func makePermissionWarning(textWidth: CGFloat, title: String = "Permission required to lock") -> NSBox {
         let pane: String
         if #available(macOS 27.3, *) {
             pane = "System & App Protection Override"
@@ -172,10 +198,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             pane = "Accessibility"
         }
 
-        let title = NSTextField(labelWithString: "Permission required to lock")
+        let title = NSTextField(labelWithString: title)
         title.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
         let message = NSTextField(wrappingLabelWithString:
-            "In \(pane), click +, choose Auto Lock.app, and approve access."
+            "Auto Lock can’t lock your screen. In \(pane), enable Auto Lock or click + to add Auto Lock.app."
         )
         message.preferredMaxLayoutWidth = textWidth
         let button = NSButton(title: "Open Privacy & Security…", target: self, action: #selector(requestPermission))
@@ -257,6 +283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func requestPermission() {
+        permissionBubble.close()
         if !CGRequestPostEventAccess(),
            let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
@@ -276,5 +303,18 @@ struct StatusItemClicks {
         }
         previousClick = time
         return false
+    }
+}
+
+struct PermissionState {
+    enum Change { case granted, missing, lost }
+
+    private var previous: Bool?
+
+    mutating func update(granted: Bool) -> Change? {
+        guard previous != granted else { return nil }
+        defer { previous = granted }
+        if granted { return .granted }
+        return previous == true ? .lost : .missing
     }
 }
