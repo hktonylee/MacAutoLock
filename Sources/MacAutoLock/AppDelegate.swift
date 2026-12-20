@@ -19,8 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Auto Lock")?
-            .withSymbolConfiguration(.init(pointSize: 15, weight: .regular))
+        item.button?.image = menuBarIcon()
         item.button?.toolTip = "Double-click for Auto Lock settings"
         item.button?.target = self
         item.button?.action = #selector(statusItemClicked)
