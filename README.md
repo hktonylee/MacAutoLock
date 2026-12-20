@@ -1,0 +1,20 @@
+# Auto Lock
+
+Auto Lock is a macOS menu bar app for Apple Silicon Mac mini. It locks the signed-in session when a monitor is connected or disconnected over HDMI or USB-C (including Thunderbolt), or when macOS detects a USB device being added or removed.
+
+## Build and run
+
+With Xcode Command Line Tools installed on macOS 13 or newer, run:
+
+```sh
+make
+open '.build/Auto Lock.app'
+```
+
+For regular use, move the app to Applications before opening it. Double-click the padlock icon in the menu bar to open settings. If Auto Lock needs permission to send the macOS Lock Screen shortcut (Control–Command–Q), the warning shows where to add **Auto Lock.app** in **Privacy & Security**. Enable **Open at Login** to start monitoring each time you sign in.
+
+Monitor added, Monitor removed, USB device inserted, and USB device removed can each be enabled independently. All four are enabled by default. If you used an earlier version, your HDMI preference applies to both monitor triggers until you change them. Right-click the padlock for Settings or Quit.
+
+Monitor triggers use the physical video connection state. Resolution, refresh rate, arrangement, and virtual display changes do not trigger a lock. Brief hot-plug pulses between stable connections are ignored. A monitor with a built-in USB hub can also generate independent USB device events.
+
+Run the tests with Swift 6 or newer using `swift test --disable-xctest`.
