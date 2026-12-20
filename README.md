@@ -17,7 +17,7 @@ For regular use, move the app to Applications before opening it. Double-click th
 
 Monitor added, Monitor removed, USB device inserted, and USB device removed can each be enabled independently. All four are enabled by default. If you used an earlier version, your HDMI preference applies to both monitor triggers until you change them. Right-click the padlock for Settings or Quit.
 
-Open **Ignored HDMI Displays…** and select the connected display to skip both monitor triggers for it. Checked displays stay ignored across restarts. Select a checked display again to remove it, even while disconnected. Displays reporting the same EDID UUID share one setting. When the list has entries, Auto Lock waits up to two seconds for identification before applying normal triggers to an unknown display. USB-C and USB events remain independent.
+Under **HDMI Devices**, click **+** and choose the connected display to skip both monitor triggers for it. The **Ignored devices** list persists across restarts. Select a row and click **−** to remove it, even while disconnected. Displays reporting the same EDID UUID share one setting. When the list has entries, Auto Lock waits up to two seconds for identification before applying normal triggers to an unknown display. USB-C and USB events remain independent.
 
 Monitor triggers use the physical video connection state. Resolution, refresh rate, arrangement, and virtual display changes do not trigger a lock. Brief hot-plug pulses between stable connections are ignored. A monitor with a built-in USB hub can also generate independent USB device events.
 
