@@ -1,0 +1,21 @@
+require "fileutils"
+
+opt_out_usage
+
+desc "Build and sign Auto Lock.app with Apple Development"
+lane :build do
+  Dir.chdir(File.expand_path("..", __dir__)) do
+    sh("swift", "build", "-c", "release")
+    # SwiftPM can print a lock wait message before the path.
+    bin = sh("swift", "build", "-c", "release", "--show-bin-path").lines.last.strip
+    app = ".build/Auto Lock.app"
+    contents = "#{app}/Contents"
+
+    FileUtils.mkdir_p(["#{contents}/MacOS", "#{contents}/Resources"])
+    FileUtils.cp("Resources/AppIcon.icns", "#{contents}/Resources")
+    FileUtils.cp("Info.plist", contents)
+    FileUtils.cp("#{bin}/MacAutoLock", "#{contents}/MacOS")
+    sh("codesign", "--force", "--sign", "Apple Development", app)
+    sh("codesign", "--verify", "--strict", app)
+  end
+end

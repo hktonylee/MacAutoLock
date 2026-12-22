@@ -6,12 +6,15 @@ Auto Lock is a macOS menu bar app for Apple Silicon Mac mini. It locks the signe
 
 ## Build and run
 
-With Xcode Command Line Tools installed on macOS 13 or newer, run:
+Requires macOS 13 or newer, Xcode Command Line Tools, [mise](https://mise.jdx.dev/), and an **Apple Development** signing identity in your keychain.
 
 ```sh
-make
+mise install ruby@4
+make app
 open '.build/Auto Lock.app'
 ```
+
+The [Makefile](Makefile) uses Bundler to install missing gems. [Fastlane](fastlane/Fastfile) builds the release executable, bundles the app, signs it, and verifies the signature.
 
 For regular use, move the app to Applications before opening it. Double-click the padlock icon in the menu bar to open settings. If Auto Lock needs permission to send the macOS Lock Screen shortcut (Control–Command–Q), the warning shows where to add **Auto Lock.app** in **Privacy & Security**. Enable **Open at Login** to start monitoring each time you sign in.
 
