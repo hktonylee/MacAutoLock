@@ -11,7 +11,7 @@ Requires macOS 13 or newer, Xcode Command Line Tools, [mise](https://mise.jdx.de
 ```sh
 mise install ruby@4
 make app
-open '.build/Auto Lock.app'
+open 'build/mac/Auto Lock.app'
 ```
 
 The [Makefile](Makefile) uses Bundler to install missing gems. [Fastlane](fastlane/Fastfile) builds the release executable, bundles the app, signs it, and verifies the signature.

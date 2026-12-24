@@ -8,7 +8,7 @@ lane :build do
     sh("swift", "build", "-c", "release")
     # SwiftPM can print a lock wait message before the path.
     bin = sh("swift", "build", "-c", "release", "--show-bin-path").lines.last.strip
-    app = ".build/Auto Lock.app"
+    app = "build/mac/Auto Lock.app"
     contents = "#{app}/Contents"
 
     FileUtils.mkdir_p(["#{contents}/MacOS", "#{contents}/Resources"])
