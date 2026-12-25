@@ -18,6 +18,8 @@ The [Makefile](Makefile) uses Bundler to install missing gems. [Fastlane](fastla
 
 For regular use, move the app to Applications before opening it. Double-click the padlock icon in the menu bar to open settings. If Auto Lock needs permission to send the macOS Lock Screen shortcut (Control–Command–Q), the warning shows where to add **Auto Lock.app** in **Privacy & Security**. Enable **Open at Login** to start monitoring each time you sign in.
 
+Choose **Screen saver preview after idle** to start a full-screen preview after 1, 2, 5, 10, 15, or 30 minutes without input. Default is **Off**. Auto Lock checks every five seconds and starts the preview once per idle period. Preview does not request a lock or change macOS lock settings.
+
 Monitor added, Monitor removed, USB device inserted, and USB device removed can each be enabled independently. All four are enabled by default. If you used an earlier version, your HDMI preference applies to both monitor triggers until you change them. Right-click the padlock for Settings or Quit.
 
 Under **HDMI Devices**, click **+** and choose the connected display to skip both monitor triggers for it. The **Ignored devices** list persists across restarts. Select a row and click **−** to remove it, even while disconnected. Displays reporting the same EDID UUID share one setting. When the list has entries, Auto Lock waits up to two seconds for identification before applying normal triggers to an unknown display. USB-C and USB events remain independent.

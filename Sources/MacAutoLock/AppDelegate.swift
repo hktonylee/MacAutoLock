@@ -13,7 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItemClicks = StatusItemClicks()
     private var settingsWindow: NSWindow?
     private var settingsStack: NSStackView?
-    private var permissionTimer: Timer?
+    private let idlePreview = IdlePreview()
+    private var pollTimer: Timer?
     private var permissionState = PermissionState()
     private var permissionBubble: NSPanel?
     private var permissionWarning: NSBox?
@@ -35,13 +36,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         displays.start()
         usbAvailable = usb.start()
         DispatchQueue.main.async { self.checkPermission() }
-        permissionTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             self?.checkPermission()
+            self?.idlePreview.check()
         }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        permissionTimer?.invalidate()
+        pollTimer?.invalidate()
         if let monitoringActivity {
             ProcessInfo.processInfo.endActivity(monitoringActivity)
         }
@@ -150,6 +152,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             devices.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
             addDivider()
         }
+
+        let label = NSTextField(labelWithString: "Screen saver preview after idle")
+        let preview = NSStackView(views: [label, idlePreview.makePicker()])
+        preview.alignment = .firstBaseline
+        stack.addArrangedSubview(preview)
+        addDivider()
 
         let login = NSButton(checkboxWithTitle: "Open at Login", target: self, action: #selector(updateLogin(_:)))
         loginCheckbox = login
