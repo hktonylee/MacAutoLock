@@ -13,7 +13,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItemClicks = StatusItemClicks()
     private var settingsWindow: NSWindow?
     private var settingsStack: NSStackView?
-    private let idlePreview = IdlePreview()
+    private let idlePreview = IdleAction(
+        "idlePreviewMinutes", executable: "/usr/bin/osascript", arguments: ["-l", "JavaScript", "-e", IdleAction.previewScript]
+    )
+    private let idleDisplaySleep = IdleAction(
+        "idleDisplaySleepMinutes", executable: "/usr/bin/pmset", arguments: ["displaysleepnow"]
+    )
     private var pollTimer: Timer?
     private var permissionState = PermissionState()
     private var permissionBubble: NSPanel?
@@ -38,7 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.async { self.checkPermission() }
         pollTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             self?.checkPermission()
-            self?.idlePreview.check()
+            self?.checkIdleActions()
         }
     }
 
@@ -153,10 +158,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             addDivider()
         }
 
-        let label = NSTextField(labelWithString: "Screen saver preview after idle")
-        let preview = NSStackView(views: [label, idlePreview.makePicker()])
-        preview.alignment = .firstBaseline
-        stack.addArrangedSubview(preview)
+        for (title, action) in [
+            ("Screen saver preview after idle", idlePreview),
+            ("Display sleep after idle", idleDisplaySleep)
+        ] {
+            let row = NSStackView(views: [NSTextField(labelWithString: title), action.makePicker()])
+            row.alignment = .firstBaseline
+            stack.addArrangedSubview(row)
+        }
         addDivider()
 
         let login = NSButton(checkboxWithTitle: "Open at Login", target: self, action: #selector(updateLogin(_:)))
@@ -178,6 +187,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ])
         }
         return window
+    }
+
+    private func checkIdleActions() {
+        guard CGDisplayIsAsleep(CGMainDisplayID()) == 0 else { return }
+        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .init(rawValue: ~0)!)
+        let shouldPreview = idlePreview.shouldStart(after: idle)
+        if idleDisplaySleep.shouldStart(after: idle) {
+            idleDisplaySleep.run()
+        } else if shouldPreview {
+            idlePreview.run()
+        }
     }
 
     private func checkPermission() {

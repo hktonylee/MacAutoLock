@@ -1,16 +1,22 @@
 import AppKit
 
-final class IdlePreview: NSObject {
+final class IdleAction: NSObject {
     private let defaults: UserDefaults
+    private let defaultsKey: String
+    private let executable: String
+    private let arguments: [String]
     private var fired = false
 
-    init(defaults: UserDefaults = .standard) {
+    init(_ defaultsKey: String, executable: String, arguments: [String], defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        self.defaultsKey = defaultsKey
+        self.executable = executable
+        self.arguments = arguments
     }
 
     private var minutes: Int {
-        get { defaults.integer(forKey: "idlePreviewMinutes") }
-        set { defaults.set(newValue, forKey: "idlePreviewMinutes") }
+        get { defaults.integer(forKey: defaultsKey) }
+        set { defaults.set(newValue, forKey: defaultsKey) }
     }
 
     func makePicker() -> NSPopUpButton {
@@ -30,18 +36,19 @@ final class IdlePreview: NSObject {
         fired = false
     }
 
-    func check() {
-        guard minutes > 0, CGDisplayIsAsleep(CGMainDisplayID()) == 0 else { return }
-        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .init(rawValue: ~0)!)
-        guard shouldStart(after: idle) else { return }
-
+    func run() {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-l", "JavaScript", "-e", Self.script]
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
+        process.terminationHandler = { process in
+            if process.terminationStatus != 0 {
+                NSLog("Idle action %@ exited with status %d", self.defaultsKey, process.terminationStatus)
+            }
+        }
         do {
             try process.run()
         } catch {
-            NSLog("Could not launch screen saver preview: %@", error.localizedDescription)
+            NSLog("Could not launch idle action %@: %@", defaultsKey, error.localizedDescription)
         }
     }
 
@@ -56,7 +63,7 @@ final class IdlePreview: NSObject {
     }
 
     // Same full-screen Preview action as +start_screensaver.
-    static let script = """
+    static let previewScript = """
     ObjC.import('ScreenSaver');
     const controller = $.ScreenSaverController.controller;
     if (!controller.screenSaverIsRunning) {

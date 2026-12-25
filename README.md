@@ -20,6 +20,8 @@ For regular use, move the app to Applications before opening it. Double-click th
 
 Choose **Screen saver preview after idle** to start a full-screen preview after 1, 2, 5, 10, 15, or 30 minutes without input. Default is **Off**. Auto Lock checks every five seconds and starts the preview once per idle period. Preview does not request a lock or change macOS lock settings.
 
+Choose **Display sleep after idle** to put your displays to sleep after the same choice of delays. This setting is also **Off** by default and runs once per idle period. To preview the screen saver before the displays sleep, set a shorter preview delay. If both actions are due on the same check, display sleep takes priority.
+
 Monitor added, Monitor removed, USB device inserted, and USB device removed can each be enabled independently. All four are enabled by default. If you used an earlier version, your HDMI preference applies to both monitor triggers until you change them. Right-click the padlock for Settings or Quit.
 
 Under **HDMI Devices**, click **+** and choose the connected display to skip both monitor triggers for it. The **Ignored devices** list persists across restarts. Select a row and click **−** to remove it, even while disconnected. Displays reporting the same EDID UUID share one setting. When the list has entries, Auto Lock waits up to two seconds for identification before applying normal triggers to an unknown display. USB-C and USB events remain independent.
