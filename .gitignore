@@ -3,3 +3,4 @@
 .worktrees/
 fastlane/report.xml
 fastlane/README.md
+/dist/
